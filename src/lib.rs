@@ -1,14 +1,13 @@
 #![deny(missing_docs)]
-#![cfg_attr(feature="ureq", doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")))]
 #![cfg_attr(
-    not(feature = "ureq"),
-    doc = "Documentation is meant to be compiled with default features (at least ureq)"
+    feature = "tokio",
+    doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))
 )]
 use std::io::Write;
 use std::path::PathBuf;
 
 /// The actual Api to interact with the hub.
-#[cfg(any(feature = "tokio", feature = "ureq"))]
+#[cfg(any(feature = "tokio"))]
 pub mod api;
 
 const HF_HOME: &str = "HF_HOME";
@@ -179,14 +178,13 @@ impl CacheRepo {
     }
 
     /// Get the path of the blob with the given etag.
-    #[cfg(any(feature = "tokio", feature = "ureq"))]
+    #[cfg(any(feature = "tokio"))]
     pub fn blob_path(&self, etag: &str) -> PathBuf {
         let mut blob_path = self.path();
         blob_path.push("blobs");
         blob_path.push(etag);
         blob_path
     }
-
 
     /// Get the path of the snapshot with the given commit hash.
     ///
@@ -263,7 +261,7 @@ impl Repo {
     }
 
     /// The actual URL part of the repo
-    #[cfg(any(feature = "tokio", feature = "ureq"))]
+    #[cfg(any(feature = "tokio"))]
     pub fn url(&self) -> String {
         match self.repo_type {
             RepoType::Model => self.repo_id.to_string(),
@@ -277,13 +275,13 @@ impl Repo {
     }
 
     /// Revision needs to be url escaped before being used in a URL
-    #[cfg(any(feature = "tokio", feature = "ureq"))]
+    #[cfg(any(feature = "tokio"))]
     pub fn url_revision(&self) -> String {
         self.revision.replace('/', "%2F")
     }
 
     /// Used to compute the repo's url part when accessing the metadata of the repo
-    #[cfg(any(feature = "tokio", feature = "ureq"))]
+    #[cfg(any(feature = "tokio"))]
     pub fn api_url(&self) -> String {
         let prefix = match self.repo_type {
             RepoType::Model => "models",

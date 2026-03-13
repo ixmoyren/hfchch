@@ -1,5 +1,4 @@
-use super::Progress as SyncProgress;
-use super::{RepoInfo, HF_ENDPOINT};
+use super::HF_ENDPOINT;
 use crate::{Cache, Repo, RepoType};
 use futures::stream::FuturesUnordered;
 use futures::StreamExt;
@@ -30,38 +29,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const NAME: &str = env!("CARGO_PKG_NAME");
 
 const EXTENSION: &str = "sync.part";
-
-/// This trait is used by users of the lib
-/// to implement custom behavior during file downloads
-pub trait Progress {
-    /// At the start of the download
-    /// The size is the total size in bytes of the file.
-    fn init(&mut self, size: usize, filename: &str)
-        -> impl std::future::Future<Output = ()> + Send;
-    /// This function is called whenever `size` bytes have been
-    /// downloaded in the temporary file
-    fn update(&mut self, size: usize) -> impl std::future::Future<Output = ()> + Send;
-    /// This is called at the end of the download
-    fn finish(&mut self) -> impl std::future::Future<Output = ()> + Send;
-}
-
-impl Progress for ProgressBar {
-    async fn init(&mut self, size: usize, filename: &str) {
-        <ProgressBar as SyncProgress>::init(self, size, filename);
-    }
-    async fn finish(&mut self) {
-        <ProgressBar as SyncProgress>::finish(self);
-    }
-    async fn update(&mut self, size: usize) {
-        <ProgressBar as SyncProgress>::update(self, size);
-    }
-}
-
-impl Progress for () {
-    async fn init(&mut self, _size: usize, _filename: &str) {}
-    async fn finish(&mut self) {}
-    async fn update(&mut self, _size: usize) {}
-}
 
 struct Handle {
     file: tokio::fs::File,
@@ -145,6 +112,7 @@ mod other {
         0
     }
 }
+pub use crate::api::progress::{Progress, RepoInfo};
 #[cfg(not(any(target_family = "unix", target_family = "windows")))]
 use other::{lock, unlock};
 
@@ -954,7 +922,7 @@ impl ApiRepo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::Siblings;
+    use crate::api::progress::{RepoInfo, Siblings};
     use crate::assert_no_diff;
     use core::panic;
     use hex_literal::hex;
