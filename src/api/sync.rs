@@ -973,8 +973,9 @@ mod tests {
         assert_eq!(content.len() as u64, new_size);
         let val = Sha256::digest(content);
         // We modified the sha.
-        assert!(
-            val[..] != hex!("b908f2b7227d4d31a2105dfa31095e28d304f9bc938bfaaa57ee2cacf1f62d32")
+        assert_ne!(
+            val[..],
+            hex!("b908f2b7227d4d31a2105dfa31095e28d304f9bc938bfaaa57ee2cacf1f62d32")
         );
         let new_downloaded_path = api.model(model_id.clone()).download("config.json").unwrap();
         let val = Sha256::digest(std::fs::read(&*new_downloaded_path).unwrap());
@@ -1006,8 +1007,9 @@ mod tests {
         assert_eq!(content.len() as u64, new_size);
         let val = Sha256::digest(content);
         // We modified the sha.
-        assert!(
-            val[..] != hex!("b908f2b7227d4d31a2105dfa31095e28d304f9bc938bfaaa57ee2cacf1f62d32")
+        assert_ne!(
+            val[..],
+            hex!("b908f2b7227d4d31a2105dfa31095e28d304f9bc938bfaaa57ee2cacf1f62d32")
         );
         let new_downloaded_path = api.model(model_id.clone()).download("config.json").unwrap();
         let val = Sha256::digest(std::fs::read(&*new_downloaded_path).unwrap());
