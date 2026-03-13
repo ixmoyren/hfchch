@@ -1,4 +1,6 @@
 use super::HF_ENDPOINT;
+use crate::api::file_ext::lock_file;
+pub use crate::api::progress::{Progress, RepoInfo};
 use crate::{Cache, Repo, RepoType};
 use futures::stream::FuturesUnordered;
 use futures::StreamExt;
@@ -29,92 +31,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const NAME: &str = env!("CARGO_PKG_NAME");
 
 const EXTENSION: &str = "sync.part";
-
-struct Handle {
-    file: tokio::fs::File,
-}
-
-impl Drop for Handle {
-    fn drop(&mut self) {
-        unlock(&self.file);
-    }
-}
-
-async fn lock_file(mut path: PathBuf) -> Result<Handle, ApiError> {
-    path.set_extension("lock");
-
-    let file = tokio::fs::File::create(path.clone()).await?;
-    let mut res = lock(&file);
-    for _ in 0..5 {
-        if res == 0 {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-        res = lock(&file);
-    }
-    if res != 0 {
-        Err(ApiError::LockAcquisition(path))
-    } else {
-        Ok(Handle { file })
-    }
-}
-
-#[cfg(target_family = "unix")]
-mod unix {
-    use std::os::fd::AsRawFd;
-
-    pub(crate) fn lock(file: &tokio::fs::File) -> i32 {
-        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) }
-    }
-    pub(crate) fn unlock(file: &tokio::fs::File) -> i32 {
-        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) }
-    }
-}
-#[cfg(target_family = "unix")]
-use unix::{lock, unlock};
-
-#[cfg(target_family = "windows")]
-mod windows {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::HANDLE;
-    use windows_sys::Win32::Storage::FileSystem::{
-        LockFileEx, UnlockFile, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY,
-    };
-
-    pub(crate) fn lock(file: &tokio::fs::File) -> i32 {
-        unsafe {
-            let mut overlapped = std::mem::zeroed();
-            let flags = LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY;
-            let res = LockFileEx(
-                file.as_raw_handle() as HANDLE,
-                flags,
-                0,
-                !0,
-                !0,
-                &mut overlapped,
-            );
-            1 - res
-        }
-    }
-    pub(crate) fn unlock(file: &tokio::fs::File) -> i32 {
-        unsafe { UnlockFile(file.as_raw_handle() as HANDLE, 0, 0, !0, !0) }
-    }
-}
-#[cfg(target_family = "windows")]
-use windows::{lock, unlock};
-
-#[cfg(not(any(target_family = "unix", target_family = "windows")))]
-mod other {
-    pub(crate) fn lock(file: &tokio::fs::File) -> i32 {
-        0
-    }
-    pub(crate) fn unlock(file: &tokio::fs::File) -> i32 {
-        0
-    }
-}
-pub use crate::api::progress::{Progress, RepoInfo};
-#[cfg(not(any(target_family = "unix", target_family = "windows")))]
-use other::{lock, unlock};
 
 #[derive(Debug, Error)]
 /// All errors the API can throw
@@ -158,9 +74,7 @@ pub enum ApiError {
     /// Semaphore cannot be acquired
     #[error("Acquire: {0}")]
     AcquireError(#[from] AcquireError),
-    // /// Semaphore cannot be acquired
-    // #[error("Invalid Response: {0:?}")]
-    // InvalidResponse(Response),
+
     /// Join failed
     #[error("Join: {0}")]
     Join(#[from] JoinError),
