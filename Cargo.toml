@@ -22,17 +22,21 @@ futures-util = "0.3.32"
 http = { version = "1.4.0" }
 indicatif = { version = "0.18" }
 log = "0.4.19"
-rand = { version = "0.9" }
-reqwest = { version = "0.12.2", default-features = false, features = [
+reqwest = { version = "0.13.2", default-features = true, features = [
     "json",
     "stream",
+    "socks",
+    "query"
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 thiserror = { version = "2" }
-tokio = { version = "1.50.0", features = ["fs", "macros", "io-util", "io-std"] }
+tokio = { version = "1.50.0", features = ["fs", "macros", "io-util"] }
 
 [dev-dependencies]
 hex-literal = "1.0"
 sha2 = "0.10"
 tokio-test = "0.4.2"
+rand = "0.10.0"
+tempfile = "3.27.0"
+similar-asserts = { version = "1.7.0", features = ["serde"] }

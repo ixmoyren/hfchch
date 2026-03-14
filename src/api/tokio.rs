@@ -5,7 +5,6 @@ use crate::{Cache, Repo, RepoType};
 use futures_util::stream::FuturesUnordered;
 use futures_util::StreamExt;
 use indicatif::ProgressBar;
-use rand::Rng;
 use reqwest::{
     header::{
         HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, CONTENT_RANGE, LOCATION, RANGE,
@@ -189,7 +188,19 @@ impl ApiBuilder {
     /// Consumes the builder and builds the final [`Api`]
     pub fn build(self) -> Result<Api, ApiError> {
         let headers = self.build_headers()?;
-        let client = Client::builder().default_headers(headers.clone()).build()?;
+        let policy =
+            reqwest::retry::for_host(self.endpoint.clone()).classify_fn(|req_rep| {
+                match (req_rep.method(), req_rep.status()) {
+                    (&http::Method::GET, Some(http::StatusCode::SERVICE_UNAVAILABLE)) => {
+                        req_rep.retryable()
+                    }
+                    _ => req_rep.success(),
+                }
+            });
+        let client = Client::builder()
+            .retry(policy)
+            .default_headers(headers.clone())
+            .build()?;
 
         // Policy: only follow relative redirects
         // See: https://github.com/huggingface/huggingface_hub/blob/9c6af39cdce45b570f0b7f8fad2b311c96019804/src/huggingface_hub/file_download.py#L411
@@ -320,14 +331,6 @@ fn symlink_or_rename(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
     std::os::unix::fs::symlink(rel_src, dst)?;
 
     Ok(())
-}
-
-fn jitter() -> usize {
-    rand::rng().random_range(0..=500)
-}
-
-fn exponential_backoff(base_wait_time: usize, n: usize, max: usize) -> usize {
-    (base_wait_time + n.pow(2) + jitter()).min(max)
 }
 
 impl Api {
@@ -537,10 +540,6 @@ impl ApiRepo {
                     while let Err(dlerr) = chunk {
                         let parallel_failure_permit =
                             parallel_failures_semaphore.clone().try_acquire_owned()?;
-
-                        let wait_time = exponential_backoff(300, i, 10_000);
-                        tokio::time::sleep(tokio::time::Duration::from_millis(wait_time as u64))
-                            .await;
 
                         chunk = Self::download_chunk(
                             &client,
@@ -784,45 +783,19 @@ mod tests {
     use super::*;
     use crate::api::progress::{RepoInfo, Siblings};
     use crate::api::ApiError;
-    use crate::assert_no_diff;
     use core::panic;
     use hex_literal::hex;
-    use rand::distr::Alphanumeric;
     use serde_json::{json, Value};
     use sha2::{Digest, Sha256};
     use std::io::{Seek, Write};
     use std::time::Duration;
 
-    struct TempDir {
-        path: PathBuf,
-    }
-
-    impl TempDir {
-        pub fn new() -> Self {
-            let s: String = rand::rng()
-                .sample_iter(&Alphanumeric)
-                .take(7)
-                .map(char::from)
-                .collect();
-            let mut path = std::env::temp_dir();
-            path.push(s);
-            std::fs::create_dir(&path).unwrap();
-            Self { path }
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            std::fs::remove_dir_all(&self.path).unwrap();
-        }
-    }
-
     #[tokio::test]
     async fn simple() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let model_id = "julien-c/dummy-unknown".to_string();
@@ -845,7 +818,8 @@ mod tests {
         use std::sync::Arc;
         use tokio::sync::Mutex;
         use tokio::task::JoinSet;
-        let tmp = Arc::new(Mutex::new(TempDir::new()));
+        let tmp = tempfile::tempdir().unwrap().keep();
+        let tmp = Arc::new(Mutex::new(tmp));
 
         let mut handles = JoinSet::new();
         for _ in 0..5 {
@@ -853,7 +827,7 @@ mod tests {
             handles.spawn(async move {
                 let api = ApiBuilder::new()
                     .with_progress(false)
-                    .with_cache_dir(tmp2.lock().await.path.clone())
+                    .with_cache_dir(tmp2.lock().await.clone())
                     .build()
                     .unwrap();
 
@@ -880,10 +854,10 @@ mod tests {
 
     #[tokio::test]
     async fn resume() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let model_id = "julien-c/dummy-unknown".to_string();
@@ -1015,10 +989,10 @@ mod tests {
 
     #[tokio::test]
     async fn revision() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let model_id = "BAAI/bge-base-en".to_string();
@@ -1042,10 +1016,10 @@ mod tests {
 
     #[tokio::test]
     async fn dataset() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let repo = Repo::with_revision(
@@ -1068,10 +1042,10 @@ mod tests {
 
     #[tokio::test]
     async fn models() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let repo = Repo::with_revision(
@@ -1090,10 +1064,10 @@ mod tests {
 
     #[tokio::test]
     async fn info() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let repo = Repo::with_revision(
@@ -1159,11 +1133,11 @@ mod tests {
 
     #[tokio::test]
     async fn info_request() {
-        let tmp = TempDir::new();
+        let tmp = tempfile::tempdir().unwrap().keep();
         let api = ApiBuilder::new()
             .with_token(None)
             .with_progress(false)
-            .with_cache_dir(tmp.path.clone())
+            .with_cache_dir(tmp)
             .build()
             .unwrap();
         let repo = Repo::with_revision(
@@ -1181,69 +1155,67 @@ mod tests {
             .json()
             .await
             .unwrap();
-        assert_no_diff!(
-            blobs_info,
-            json!({
-                "_id": "621ffdc136468d709f17ddb4",
-                "author": "mcpotato",
-                "config": {},
-                "createdAt": "2022-03-02T23:29:05.000Z",
-                "disabled": false,
-                "downloads": 0,
-                "gated": false,
-                "id": "mcpotato/42-eicar-street",
-                "lastModified": "2022-11-30T19:54:16.000Z",
-                "likes": 4,
-                "modelId": "mcpotato/42-eicar-street",
-                "private": false,
-                "sha": "8b3861f6931c4026b0cd22b38dbc09e7668983ac",
-                "siblings": [
-                    {
-                        "blobId": "6d34772f5ca361021038b404fb913ec8dc0b1a5a",
-                        "rfilename": ".gitattributes",
-                        "size": 1175
-                    },
-                    {
-                        "blobId": "be98037f7c542112c15a1d2fc7e2a2427e42cb50",
-                        "rfilename": "build_pickles.py",
-                        "size": 304
-                    },
-                    {
-                        "blobId": "8acd02161fff53f9df9597e377e22b04bc34feff",
-                        "rfilename": "danger.dat",
-                        "size": 66
-                    },
-                    {
-                        "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
-                        "rfilename": "eicar_test_file",
-                        "size": 70
-                    },
-                    {
-                        "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
-                        "rfilename": "eicar_test_file_bis",
-                        "size":70
-                    },
-                    {
-                        "blobId": "cd1c6d8bde5006076655711a49feae66f07d707e",
-                        "lfs": {
-                            "pointerSize": 127,
-                            "sha256": "f9343d7d7ec5c3d8bcced056c438fc9f1d3819e9ca3d42418a40857050e10e20",
-                            "size": 22
-                        },
-                        "rfilename": "pytorch_model.bin",
+        let result_json = json!({
+            "_id": "621ffdc136468d709f17ddb4",
+            "author": "mcpotato",
+            "config": {},
+            "createdAt": "2022-03-02T23:29:05.000Z",
+            "disabled": false,
+            "downloads": 0,
+            "gated": false,
+            "id": "mcpotato/42-eicar-street",
+            "lastModified": "2022-11-30T19:54:16.000Z",
+            "likes": 4,
+            "modelId": "mcpotato/42-eicar-street",
+            "private": false,
+            "sha": "8b3861f6931c4026b0cd22b38dbc09e7668983ac",
+            "siblings": [
+                {
+                    "blobId": "6d34772f5ca361021038b404fb913ec8dc0b1a5a",
+                    "rfilename": ".gitattributes",
+                    "size": 1175
+                },
+                {
+                    "blobId": "be98037f7c542112c15a1d2fc7e2a2427e42cb50",
+                    "rfilename": "build_pickles.py",
+                    "size": 304
+                },
+                {
+                    "blobId": "8acd02161fff53f9df9597e377e22b04bc34feff",
+                    "rfilename": "danger.dat",
+                    "size": 66
+                },
+                {
+                    "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+                    "rfilename": "eicar_test_file",
+                    "size": 70
+                },
+                {
+                    "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+                    "rfilename": "eicar_test_file_bis",
+                    "size":70
+                },
+                {
+                    "blobId": "cd1c6d8bde5006076655711a49feae66f07d707e",
+                    "lfs": {
+                        "pointerSize": 127,
+                        "sha256": "f9343d7d7ec5c3d8bcced056c438fc9f1d3819e9ca3d42418a40857050e10e20",
                         "size": 22
                     },
-                    {
-                        "blobId": "8ab39654695136173fee29cba0193f679dfbd652",
-                        "rfilename": "supposedly_safe.pkl",
-                        "size": 31
-                    }
-                ],
-                "spaces": ["szk2024/est"],
-                "tags": ["pytorch", "region:us"],
-                "usedStorage": 22
-            })
-        );
+                    "rfilename": "pytorch_model.bin",
+                    "size": 22
+                },
+                {
+                    "blobId": "8ab39654695136173fee29cba0193f679dfbd652",
+                    "rfilename": "supposedly_safe.pkl",
+                    "size": 31
+                }
+            ],
+            "spaces": ["szk2024/est"],
+            "tags": ["pytorch", "region:us"],
+            "usedStorage": 22
+        });
+        similar_asserts::assert_serde_eq!(blobs_info, result_json);
     }
 
     #[test]
