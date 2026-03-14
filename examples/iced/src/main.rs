@@ -1,4 +1,4 @@
-use hf_hub::api::tokio::Api;
+use hf_hub::api::Api;
 use hf_hub::api::ApiError;
 use iced::futures::{SinkExt, Stream};
 use iced::stream::try_channel;
@@ -40,20 +40,7 @@ struct Prog {
     total: usize,
 }
 
-impl hf_hub::api::tokio::Progress for Prog {
-    async fn update(&mut self, size: usize) {
-        let _ = self
-            .output
-            .send(Progress::Downloading {
-                current: size,
-                total: self.total,
-            })
-            .await;
-    }
-    async fn finish(&mut self) {
-        let _ = self.output.send(Progress::Finished).await;
-    }
-
+impl hf_hub::api::Progress for Prog {
     async fn init(&mut self, size: usize, _filename: &str) {
         println!("Initiating {size}");
         let _ = self
@@ -64,6 +51,19 @@ impl hf_hub::api::tokio::Progress for Prog {
             })
             .await;
         self.total = size;
+    }
+    async fn update(&mut self, size: usize) {
+        let _ = self
+            .output
+            .send(Progress::Downloading {
+                current: size,
+                total: self.total,
+            })
+            .await;
+    }
+
+    async fn finish(&mut self) {
+        let _ = self.output.send(Progress::Finished).await;
     }
 }
 

@@ -52,7 +52,7 @@ impl Default for ApiBuilder {
 impl ApiBuilder {
     /// Default api builder
     /// ```
-    /// use hf_hub::api::tokio::ApiBuilder;
+    /// use hf_hub::api::ApiBuilder;
     /// let api = ApiBuilder::new().build().unwrap();
     /// ```
     pub fn new() -> Self {
@@ -65,7 +65,7 @@ impl ApiBuilder {
     /// HF_ENDPOINT modifies the URL for the huggingface location
     /// to download files from.
     /// ```
-    /// use hf_hub::api::tokio::ApiBuilder;
+    /// use hf_hub::api::ApiBuilder;
     /// let api = ApiBuilder::from_env().build().unwrap();
     /// ```
     pub fn from_env() -> Self {
@@ -84,7 +84,7 @@ impl ApiBuilder {
     /// However on high CPU machines on the cloud, this may help
     /// saturate the bandwidth (>500MB/s) better.
     /// ```
-    /// use hf_hub::api::tokio::ApiBuilder;
+    /// use hf_hub::api::ApiBuilder;
     /// let api = ApiBuilder::new().high().build().unwrap();
     /// ```
     pub fn high(self) -> Self {
@@ -95,7 +95,7 @@ impl ApiBuilder {
 
     /// From a given cache
     /// ```
-    /// use hf_hub::{api::tokio::ApiBuilder, Cache};
+    /// use hf_hub::{api::ApiBuilder, Cache};
     /// let path = std::path::PathBuf::from("/tmp");
     /// let cache = Cache::new(path);
     /// let api = ApiBuilder::from_cache(cache).build().unwrap();
@@ -410,7 +410,7 @@ impl Api {
 
     /// Simple wrapper over
     /// ```
-    /// # use hf_hub::{api::tokio::Api, Repo, RepoType};
+    /// # use hf_hub::{api::Api, Repo, RepoType};
     /// # let model_id = "gpt2".to_string();
     /// let api = Api::new().unwrap();
     /// let api = api.repo(Repo::new(model_id, RepoType::Model));
@@ -421,7 +421,7 @@ impl Api {
 
     /// Simple wrapper over
     /// ```
-    /// # use hf_hub::{api::tokio::Api, Repo, RepoType};
+    /// # use hf_hub::{api::Api, Repo, RepoType};
     /// # let model_id = "gpt2".to_string();
     /// let api = Api::new().unwrap();
     /// let api = api.repo(Repo::new(model_id, RepoType::Dataset));
@@ -432,7 +432,7 @@ impl Api {
 
     /// Simple wrapper over
     /// ```
-    /// # use hf_hub::{api::tokio::Api, Repo, RepoType};
+    /// # use hf_hub::{api::Api, Repo, RepoType};
     /// # let model_id = "gpt2".to_string();
     /// let api = Api::new().unwrap();
     /// let api = api.repo(Repo::new(model_id, RepoType::Space));
@@ -460,7 +460,7 @@ impl ApiRepo {
 impl ApiRepo {
     /// Get the fully qualified URL of the remote filename
     /// ```
-    /// # use hf_hub::api::tokio::Api;
+    /// # use hf_hub::api::Api;
     /// let api = Api::new().unwrap();
     /// let url = api.model("gpt2".to_string()).url("model.safetensors");
     /// assert_eq!(url, "https://huggingface.co/gpt2/resolve/main/model.safetensors");
@@ -645,7 +645,7 @@ impl ApiRepo {
     /// This will attempt the fetch the file locally first, then [`Api.download`]
     /// if the file is not present.
     /// ```no_run
-    /// # use hf_hub::api::tokio::Api;
+    /// # use hf_hub::api::Api;
     /// # tokio_test::block_on(async {
     /// let api = Api::new().unwrap();
     /// let local_filename = api.model("gpt2".to_string()).get("model.safetensors").await.unwrap();
@@ -661,7 +661,7 @@ impl ApiRepo {
     /// Downloads a remote file into the cache directory
     /// to be used locally.
     /// ```no_run
-    /// # use hf_hub::api::tokio::Api;
+    /// # use hf_hub::api::Api;
     /// # tokio_test::block_on(async {
     /// let api = Api::new().unwrap();
     /// let local_filename = api.model("gpt2".to_string()).download("model.safetensors").await.unwrap();
@@ -680,7 +680,7 @@ impl ApiRepo {
     /// It uses the [`Progress`] trait and can be used in more complex use
     /// cases like downloading a showing progress in a UI.
     /// ```no_run
-    /// use hf_hub::api::tokio::{Api, Progress};
+    /// use hf_hub::api::{Api, Progress};
     ///
     /// #[derive(Clone)]
     /// struct MyProgress{
@@ -744,7 +744,7 @@ impl ApiRepo {
 
     /// Get information about the Repo
     /// ```
-    /// # use hf_hub::api::tokio::Api;
+    /// # use hf_hub::api::Api;
     /// # tokio_test::block_on(async {
     /// let api = Api::new().unwrap();
     /// api.model("gpt2".to_string()).info();
@@ -762,7 +762,7 @@ impl ApiRepo {
 
     /// Get the raw [`reqwest::RequestBuilder`] with the url and method already set
     /// ```
-    /// # use hf_hub::api::tokio::Api;
+    /// # use hf_hub::api::Api;
     /// # tokio_test::block_on(async {
     /// let api = Api::new().unwrap();
     /// api.model("gpt2".to_owned())
