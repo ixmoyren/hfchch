@@ -17,59 +17,28 @@ It aims to be compatible with the huggingface_hub python package, but only imple
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-futures = { version = "0.3.28", optional = true }
+futures = { version = "0.3.28" }
 dirs = "6"
-http = { version = "1.0.0", optional = true }
-indicatif = { version = "0.18", optional = true }
+http = { version = "1.4.0" }
+indicatif = { version = "0.18" }
 log = "0.4.19"
-num_cpus = { version = "1.15.0", optional = true }
-rand = { version = "0.9", optional = true }
-reqwest = { version = "0.12.2", optional = true, default-features = false, features = [
+num_cpus = { version = "1.15.0" }
+rand = { version = "0.9" }
+reqwest = { version = "0.12.2", default-features = false, features = [
     "json",
     "stream",
 ] }
-serde = { version = "1", features = ["derive"], optional = true }
-serde_json = { version = "1", optional = true }
-thiserror = { version = "2", optional = true }
-tokio = { version = "1.29.1", optional = true, features = ["fs", "macros"] }
-native-tls = { version = "0.2.12", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+thiserror = { version = "2" }
+tokio = { version = "1.29.1", features = ["fs", "macros"] }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61"
 features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"]
-optional = true
 
 [target.'cfg(unix)'.dependencies.libc]
 version = "0.2"
-optional = true
-
-[features]
-default = ["default-tls", "tokio"]
-# These features are only relevant when used with the `tokio` feature, but this might change in the future.
-default-tls = ["native-tls"]
-native-tls = [
-    "dep:reqwest",
-    "reqwest?/default",
-    "dep:native-tls",
-]
-rustls-tls = ["reqwest?/rustls-tls"]
-tokio = [
-    "dep:futures",
-    "dep:indicatif",
-    "dep:num_cpus",
-    "dep:rand",
-    "dep:reqwest",
-    "reqwest/charset",
-    "reqwest/http2",
-    "reqwest/macos-system-configuration",
-    "dep:serde",
-    "dep:serde_json",
-    "dep:thiserror",
-    "dep:tokio",
-    "tokio/rt-multi-thread",
-    "dep:libc",
-    "dep:windows-sys",
-]
 
 [dev-dependencies]
 hex-literal = "1.0"

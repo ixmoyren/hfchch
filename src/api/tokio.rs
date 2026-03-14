@@ -1,4 +1,4 @@
-use super::HF_ENDPOINT;
+use super::{ApiError, HF_ENDPOINT};
 use crate::api::file_ext::lock_file;
 pub use crate::api::progress::{Progress, RepoInfo};
 use crate::{Cache, Repo, RepoType};
@@ -8,22 +8,19 @@ use indicatif::ProgressBar;
 use rand::Rng;
 use reqwest::{
     header::{
-        HeaderMap, HeaderName, HeaderValue, InvalidHeaderValue, ToStrError, AUTHORIZATION,
-        CONTENT_RANGE, LOCATION, RANGE, USER_AGENT,
+        HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, CONTENT_RANGE, LOCATION, RANGE,
+        USER_AGENT,
     },
     redirect::Policy,
-    Client, Error as ReqwestError, RequestBuilder,
+    Client, RequestBuilder,
 };
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
-use std::num::ParseIntError;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use thiserror::Error;
 use tokio::io::AsyncReadExt;
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, SeekFrom};
-use tokio::sync::{AcquireError, Semaphore, TryAcquireError};
-use tokio::task::JoinError;
+use tokio::sync::Semaphore;
 
 /// Current version (used in user-agent)
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -31,59 +28,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const NAME: &str = env!("CARGO_PKG_NAME");
 
 const EXTENSION: &str = "sync.part";
-
-#[derive(Debug, Error)]
-/// All errors the API can throw
-pub enum ApiError {
-    /// Api expects certain header to be present in the results to derive some information
-    #[error("Header {0} is missing")]
-    MissingHeader(HeaderName),
-
-    /// The header exists, but the value is not conform to what the Api expects.
-    #[error("Header {0} is invalid")]
-    InvalidHeader(HeaderName),
-
-    /// The value cannot be used as a header during request header construction
-    #[error("Invalid header value {0}")]
-    InvalidHeaderValue(#[from] InvalidHeaderValue),
-
-    /// The header value is not valid utf-8
-    #[error("header value is not a string")]
-    ToStr(#[from] ToStrError),
-
-    /// Error in the request
-    #[error("request error: {0}")]
-    RequestError(#[from] ReqwestError),
-
-    /// Error parsing some range value
-    #[error("Cannot parse int")]
-    ParseIntError(#[from] ParseIntError),
-
-    /// I/O Error
-    #[error("I/O error {0}")]
-    IoError(#[from] std::io::Error),
-
-    /// We tried to download chunk too many times
-    #[error("Too many retries: {0}")]
-    TooManyRetries(Box<ApiError>),
-
-    /// Semaphore cannot be acquired
-    #[error("Try acquire: {0}")]
-    TryAcquireError(#[from] TryAcquireError),
-
-    /// Semaphore cannot be acquired
-    #[error("Acquire: {0}")]
-    AcquireError(#[from] AcquireError),
-
-    /// Join failed
-    #[error("Join: {0}")]
-    Join(#[from] JoinError),
-
-    /// We failed to acquire lock for file `f`. Meaning
-    /// Someone else is writing/downloading said file
-    #[error("Lock acquisition failed: {0}")]
-    LockAcquisition(PathBuf),
-}
 
 /// Helper to create [`Api`] with all the options.
 #[derive(Debug)]
@@ -837,6 +781,7 @@ impl ApiRepo {
 mod tests {
     use super::*;
     use crate::api::progress::{RepoInfo, Siblings};
+    use crate::api::ApiError;
     use crate::assert_no_diff;
     use core::panic;
     use hex_literal::hex;

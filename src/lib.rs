@@ -1,8 +1,3 @@
-#![deny(missing_docs)]
-#![cfg_attr(
-    feature = "tokio",
-    doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))
-)]
 use std::io::Write;
 use std::path::PathBuf;
 

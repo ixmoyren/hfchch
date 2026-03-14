@@ -1,3 +1,4 @@
+use crate::api::ApiError;
 use std::path::PathBuf;
 
 pub(crate) struct Handle {
@@ -82,6 +83,6 @@ mod other {
         0
     }
 }
-use crate::api::tokio::ApiError;
+
 #[cfg(not(any(target_family = "unix", target_family = "windows")))]
 use other::{lock, unlock};
