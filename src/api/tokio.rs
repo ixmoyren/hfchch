@@ -1,9 +1,9 @@
 use super::{ApiError, HF_ENDPOINT};
-use crate::api::file_ext::lock_file;
+use crate::api::file_ext::FileLock;
 pub use crate::api::progress::{Progress, RepoInfo};
 use crate::{Cache, Repo, RepoType};
-use futures::stream::FuturesUnordered;
-use futures::StreamExt;
+use futures_util::stream::FuturesUnordered;
+use futures_util::StreamExt;
 use indicatif::ProgressBar;
 use rand::Rng;
 use reqwest::{
@@ -16,10 +16,11 @@ use reqwest::{
 };
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::num::NonZero;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use tokio::io::AsyncReadExt;
-use tokio::io::{AsyncSeekExt, AsyncWriteExt, SeekFrom};
+use std::thread::available_parallelism;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
 use tokio::sync::Semaphore;
 
 /// Current version (used in user-agent)
@@ -88,7 +89,8 @@ impl ApiBuilder {
     /// let api = ApiBuilder::new().high().build().unwrap();
     /// ```
     pub fn high(self) -> Self {
-        self.with_max_files(num_cpus::get())
+        let max_files = available_parallelism().map(NonZero::get).unwrap_or(1_usize);
+        self.with_max_files(max_files)
             .with_chunk_size(Some(10_000_000))
     }
 
@@ -606,7 +608,7 @@ impl ApiRepo {
     }
 
     async fn download_chunk<P>(
-        client: &reqwest::Client,
+        client: &Client,
         url: &str,
         filename: &PathBuf,
         start: usize,
@@ -720,7 +722,7 @@ impl ApiRepo {
         let blob_path = cache.blob_path(&metadata.etag);
         std::fs::create_dir_all(blob_path.parent().unwrap())?;
 
-        let lock = lock_file(blob_path.clone()).await?;
+        let lock = FileLock::lock_file(blob_path.clone()).await?;
         progress.init(metadata.size, filename).await;
         let mut tmp_path = blob_path.clone();
         tmp_path.set_extension(EXTENSION);
@@ -729,7 +731,7 @@ impl ApiRepo {
             .await?;
 
         tokio::fs::rename(&tmp_filename, &blob_path).await?;
-        drop(lock);
+        lock.unlock().await?;
 
         let mut pointer_path = cache.pointer_path(&metadata.commit_hash);
         pointer_path.push(filename);
