@@ -1224,7 +1224,7 @@ mod tests {
         assert_eq!(
             headers.get(USER_AGENT),
             Some(
-                &"unknown/None; hf-hub/0.4.3; rust/unknown"
+                &"unknown/None; hf-hub/0.5.0; rust/unknown"
                     .try_into()
                     .unwrap()
             )
@@ -1240,7 +1240,7 @@ mod tests {
         assert_eq!(
             headers.get(USER_AGENT),
             Some(
-                &"unknown/None; hf-hub/0.4.3; rust/unknown; origin/custom"
+                &"unknown/None; hf-hub/0.5.0; rust/unknown; origin/custom"
                     .try_into()
                     .unwrap()
             )

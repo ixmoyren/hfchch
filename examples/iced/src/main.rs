@@ -1,4 +1,5 @@
-use hf_hub::api::tokio::{Api, ApiError};
+use hf_hub::api::tokio::Api;
+use hf_hub::api::ApiError;
 use iced::futures::{SinkExt, Stream};
 use iced::stream::try_channel;
 use iced::task;
