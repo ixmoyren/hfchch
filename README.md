@@ -1,3 +1,17 @@
+> [!NOTE]
+>
+> This project is forked from [hf-hub](https://github.com/huggingface/hf-hub), with `ureq` and `native-tls` functionalities removed, and it enforces the use of `tokio` and `reqwest`.
+>
+> Differences from the original `hf-hub`:
+> - Upgraded Rust version to 2024, with a minimum supported Rust version of 1.89.0.
+> - Upgraded the `reqwest` dependency to version 0.13, using `reqwest`'s default `rustls` for TLS, no longer providing an option to choose TLS.
+> - `Enable reqwest's SOCKS proxy functionality by default`
+> - Implemented asynchronous file locking through the [standard library's file lock](https://doc.rust-lang.org/std/fs/struct.File.html#method.lock).
+>
+> In the future, some features from [huggingface_hub](https://github.com/huggingface/huggingface_hub/) will be ported over.
+>
+> If you need synchronous functionality or `native-tls` support, please use the officially maintained `hf-hub`.
+
 This crates aims to emulate and be compatible with the
 [huggingface_hub](https://github.com/huggingface/huggingface_hub/) python package.
 
@@ -18,43 +32,37 @@ However allowing new features or creating new features might be denied by lack o
 time. We're focusing on what we currently internally need. Hopefully that subset is already interesting
 to more users.
 
-
-# How to use 
+# How to use
 
 Add the dependency
 
 ```bash
-cargo add hf-hub  # --features tokio
+cargo add hfchch tokio
 ```
-`tokio` feature will enable an async (and potentially faster) API.
 
 Use the crate:
 
 ```rust
-use hf_hub::api::sync::Api;
+use hf_hub::api::Api;
 
-let api = Api::new().unwrap();
+#[tokio::main]
+async fn main() {
+    let api = hfchch::api::ApiBuilder::new()
+        .with_progress(true)
+        .build()
+        .unwrap();
 
-let repo = api.model("bert-base-uncased".to_string());
-let _filename = repo.get("config.json").unwrap();
+    let _filename = api
+        .model("meta-llama/Llama-2-7b-hf".to_string())
+        .get("model-00001-of-00002.safetensors")
+        .await
+        .unwrap();
+}
 
 // filename  is now the local location within hf cache of the config.json file
 ```
 
 # SSL/TLS
 
-This library uses tokio default TLS implementations which is `native-tls` (openssl) for `tokio`.
+This library uses reqwest default TLS implementations which is `rustls` (openssl).
 
-If you want control over the TLS backend you can remove the default features and only add the backend you are intending to use. 
-
-```bash
-cargo add hf-hub --no-default-features --features ureq,rustls-tls
-cargo add hf-hub --no-default-features --features ureq,native-tls
-cargo add hf-hub --no-default-features --features tokio,rustls-tls
-cargo add hf-hub --no-default-features --features tokio,native-tls
-```
-
-
-When using the [`ureq`](https://github.com/algesten/ureq) feature, you will always use its default TLS backend which is [rustls](https://github.com/rustls/rustls).
-
-When using [`tokio`](https://github.com/tokio-rs/tokio), by default `default-tls` will be enabled, which means OpenSSL. If you want/need to use rustls, disable the default features and use `rustls-tls` in conjunction with `tokio`.

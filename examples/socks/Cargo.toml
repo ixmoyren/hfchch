@@ -4,5 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-hf-hub = { version = "0.5.0", path = "../.." }
+hfchch = { version = "0.5.0", path = "../.." }
 tokio = { version = "1.50.0", features = ["full"] }

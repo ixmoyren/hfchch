@@ -1,9 +1,9 @@
-use hf_hub::api::Api;
-use hf_hub::api::ApiError;
+use hfchch::api::Api;
+use hfchch::api::ApiError;
 use iced::futures::{SinkExt, Stream};
 use iced::stream::try_channel;
 use iced::task;
-use iced::widget::{button, center, column, progress_bar, text, Column};
+use iced::widget::{Column, button, center, column, progress_bar, text};
 
 use iced::{Center, Element, Right, Task};
 
@@ -42,7 +42,7 @@ struct Prog {
     total: usize,
 }
 
-impl hf_hub::api::Progress for Prog {
+impl hfchch::api::Progress for Prog {
     async fn init(&mut self, size: usize, _filename: &str) {
         println!("Initiating {size}");
         let _ = self

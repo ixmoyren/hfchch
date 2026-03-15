@@ -2,7 +2,7 @@
 async fn main() {
     let _proxy = std::env::var("HTTPS_PROXY").expect("This example expects a HTTPS_PROXY environment variable to be defined to test that the routing happens correctly. Starts a socks servers and use point HTTPS_PROXY to that server to see the routing in action.");
 
-    let api = hf_hub::api::ApiBuilder::new()
+    let api = hfchch::api::ApiBuilder::new()
         .with_progress(true)
         .build()
         .unwrap();

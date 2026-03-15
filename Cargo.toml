@@ -1,11 +1,11 @@
 [package]
-name = "hf-hub"
+name = "hfchch"
 version = "0.5.0"
 edition = "2024"
-homepage = "https://github.com/huggingface/hf-hub"
+rust-version = "1.89.0"
+homepage = "https://github.com/ixmoyren/hfchch"
 license = "Apache-2.0"
-documentation = "https://docs.rs/hf-hub"
-repository = "https://github.com/huggingface/hf-hub"
+repository = "https://github.com/ixmoyren/hfchch"
 readme = "README.md"
 keywords = ["huggingface", "hf", "hub", "machine-learning"]
 description = """
