@@ -25,7 +25,9 @@ impl From<ApiError> for Error {
 }
 
 pub fn main() -> iced::Result {
-    iced::application("Download Progress - Iced", Example::update, Example::view).run()
+    iced::application(Example::default, Example::update, Example::view)
+        .title("Download Progress - Iced")
+        .run()
 }
 
 #[derive(Debug)]
@@ -125,7 +127,7 @@ impl Example {
         }
     }
 
-    fn view(&self) -> Element<Message> {
+    fn view(&self) -> Element<'_, Message> {
         let downloads = Column::with_children(self.downloads.iter().map(Download::view))
             .push(
                 button("Add another download")
@@ -169,7 +171,7 @@ impl Download {
 
     pub fn start(&mut self) -> Task<Result<Progress, Error>> {
         match self.state {
-            State::Idle { .. } | State::Finished { .. } | State::Errored { .. } => {
+            State::Idle | State::Finished | State::Errored => {
                 let (task, handle) = Task::stream(download(
                     "mattshumer/Reflection-Llama-3.1-70B".to_string(),
                     "model-00001-of-00162.safetensors",
@@ -206,12 +208,12 @@ impl Download {
         }
     }
 
-    pub fn view(&self) -> Element<Message> {
+    pub fn view(&self) -> Element<'_, Message> {
         let current_progress = match &self.state {
-            State::Idle { .. } => 0.0,
+            State::Idle => 0.0,
             State::Downloading { progress, .. } => *progress,
-            State::Finished { .. } => 100.0,
-            State::Errored { .. } => 0.0,
+            State::Finished => 100.0,
+            State::Errored => 0.0,
         };
 
         let progress_bar = progress_bar(0.0..=100.0, current_progress);
